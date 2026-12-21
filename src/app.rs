@@ -59,6 +59,9 @@ pub struct App {
     /// JSON messages for every browser.
     pub events: broadcast::Sender<String>,
     pub default_dir: PathBuf,
+    /// --reconnect: a shell command that power-cycles the camera, run from the web UI.
+    reconnect: Option<String>,
+    reconnecting: AtomicBool,
 }
 
 fn num(v: &Value, k: &str) -> Option<f64> {
@@ -66,7 +69,8 @@ fn num(v: &Value, k: &str) -> Option<f64> {
 }
 
 impl App {
-    pub fn new(camera: Camera, gimbal: Gimbal, audio: Audio, plugins: Arc<plugins::Server>, settings: Settings) -> Arc<App> {
+    pub fn new(camera: Camera, gimbal: Gimbal, audio: Audio, plugins: Arc<plugins::Server>, settings: Settings,
+               reconnect: Option<String>) -> Arc<App> {
         let (frames, _) = watch::channel(None);
         let (events, _) = broadcast::channel(64);
         let default_dir = dirs_home().join(if cfg!(target_os = "macos") { "Movies" } else { "Videos" });
@@ -84,6 +88,8 @@ impl App {
             screen: Mutex::new(ScreenShare::default()),
             events,
             default_dir,
+            reconnect,
+            reconnecting: AtomicBool::new(false),
         })
     }
 
@@ -184,6 +190,7 @@ impl App {
             "plugins": plugins, "pending": pending,
             "socket": self.plugins.address.lock().unwrap().clone(),
             "screenShare": self.screen_owner(),
+            "reconnect": {"available": self.reconnect.is_some(), "running": self.reconnecting.load(Ordering::Relaxed)},
         })
     }
 
@@ -383,9 +390,37 @@ impl App {
                     self.plugins.launch(c);
                 }
             }
+            "reconnect" => self.reconnect(),
             "quit" => crate::quit(self),
             _ => {}
         }
+    }
+
+    /// Runs the --reconnect command, one at a time: for a camera that stopped
+    /// sending pictures or fell off USB, which only cutting its power brings back.
+    fn reconnect(self: &Arc<Self>) {
+        let Some(command) = self.reconnect.clone() else { return };
+        if self.reconnecting.swap(true, Ordering::Relaxed) {
+            return self.toast("already reconnecting");
+        }
+        self.toast("reconnecting the camera…");
+        let me = self.clone();
+        std::thread::spawn(move || {
+            #[cfg(unix)]
+            let out = std::process::Command::new("/bin/sh").arg("-c").arg(&command).output();
+            #[cfg(windows)]
+            let out = std::process::Command::new("cmd").arg("/C").arg(&command).output();
+            match out {
+                Ok(o) if o.status.success() => me.toast("reconnect done: the camera should be back in a few seconds"),
+                Ok(o) => {
+                    let err = String::from_utf8_lossy(&o.stderr);
+                    let last = err.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("");
+                    me.toast(format!("reconnect failed ({}): {last}", o.status));
+                }
+                Err(e) => me.toast(format!("reconnect failed: {e}")),
+            }
+            me.reconnecting.store(false, Ordering::Relaxed);
+        });
     }
 
     fn record_action(self: &Arc<Self>, action: &str) {

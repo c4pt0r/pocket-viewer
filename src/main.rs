@@ -68,6 +68,10 @@ struct Args {
     /// Don't open the browser
     #[arg(long)]
     no_open: bool,
+    /// A shell command that power-cycles the camera, e.g. "sudo uhubctl -l 1-1 -p 2 -a cycle -d 5";
+    /// the web UI gets a Reconnect button that runs it
+    #[arg(long, value_name = "COMMAND")]
+    reconnect: Option<String>,
 }
 
 /// Seconds since launch: the clock of every frame and audio pts.
@@ -172,7 +176,7 @@ async fn main() -> anyhow::Result<()> {
     let gimbal = gimbal::Gimbal::spawn(backend);
     let audio = audio::Audio::start(args.audio.clone(), preferred_mic, settings.monitor_output.clone());
     let plugins = plugins::Server::new();
-    let app = App::new(camera, gimbal, audio, plugins.clone(), settings);
+    let app = App::new(camera, gimbal, audio, plugins.clone(), settings, args.reconnect.clone().filter(|c| !c.trim().is_empty()));
     let _ = APP.set(app.clone());
 
     match plugins.start(Arc::new(app::PluginHost(Arc::downgrade(&app)))).await {

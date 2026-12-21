@@ -60,6 +60,7 @@ On first launch, macOS asks for camera and microphone access. If you run the app
 | `--host ADDR` | address to serve on (default `127.0.0.1`; `0.0.0.0` lets other machines in, with no password) |
 | `--tls` | serve https, with a self-signed certificate made on first use (in `~/.config/pocket-viewer/tls`); browsers on other machines need it to use their camera |
 | `--no-open` | don't open the browser |
+| `--reconnect cmd` | a shell command that power-cycles the camera; the page gets a *Reconnect camera* button that runs it ([StackChan example](stackchan/README.md#when-it-stops-sending-pictures)) |
 
 | Key / mouse | |
 |---|---|

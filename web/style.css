@@ -23,6 +23,7 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 #selfview { position: absolute; left: 10px; top: 10px; width: 160px; border-radius: 6px; border: 1px solid var(--line);
   transform: scaleX(-1); background: #111; pointer-events: none; }
 #waiting { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-size: 16px; pointer-events: none; }
+#reconnect-stuck { position: absolute; left: 50%; top: calc(50% + 28px); transform: translateX(-50%); }
 
 #hud { position: absolute; left: 10px; bottom: 10px; max-width: calc(100% - 20px); pointer-events: none;
   font: 500 13px/1.45 ui-monospace, "SF Mono", Menlo, Consolas, monospace; white-space: pre; overflow: hidden; }
