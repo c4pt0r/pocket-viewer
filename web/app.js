@@ -40,6 +40,7 @@ function connect() {
     $("waiting").hidden = false;
     $("waiting").textContent = "pocket-viewer is not running — reconnecting…";
     video.removeAttribute("src");
+    renderReconnect();
     setTimeout(connect, 1000);
   };
 }
@@ -50,9 +51,23 @@ function checkVideo() {
   const c = status?.camera;
   const up = !!video.getAttribute("src") && (video.naturalWidth > 0 || (!!c?.connected && c.width > 0));
   if ($("waiting").hidden !== up) { $("waiting").hidden = up; draw(); }
+  renderReconnect();
 }
 video.onload = checkVideo;
-video.onerror = () => { $("waiting").hidden = false; };
+video.onerror = () => { $("waiting").hidden = false; renderReconnect(); };
+
+// The Reconnect buttons (with --reconnect): in the panel always, and over the
+// video while it is not coming through.
+function renderReconnect() {
+  const r = status?.reconnect, open = ws?.readyState === WebSocket.OPEN;
+  const stuck = !$("waiting").hidden || status?.camera?.connected === false;
+  $("reconnect-row").hidden = !r?.available;
+  $("reconnect-stuck").hidden = !(open && r?.available && stuck);
+  for (const b of [$("reconnect"), $("reconnect-stuck")]) {
+    b.disabled = !open || !!r?.running;
+    b.textContent = r?.running ? "Reconnecting…" : "Reconnect camera";
+  }
+}
 
 // MARK: Geometry
 
@@ -577,6 +592,7 @@ $("scaling").onchange = (e) => setScaling(e.target.value);
 $("fullscreen").onclick = fullscreen;
 $("record").onclick = () => send("record", { action: "toggle" });
 $("snapshot").onclick = () => send("snapshot");
+$("reconnect").onclick = $("reconnect-stuck").onclick = () => send("reconnect");
 $("codec").onchange = (e) => send("codec", { value: e.target.value });
 $("audio-format").onchange = (e) => send("audioFormat", { value: e.target.value });
 $("output-dir").onchange = (e) => send("outputDir", { value: e.target.value });

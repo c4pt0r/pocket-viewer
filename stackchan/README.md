@@ -70,6 +70,20 @@ Browsers allow the camera only on https or on localhost. From another machine, s
 
 This needs firmware version 2 (`stackchan-cam 2`). With older firmware, the panel says to update it: run `stackchan/flash.sh` again. The browser sends about 10 pictures a second, cropped to fill the 320×240 screen. pocket-viewer re-encodes each one as a baseline JPEG, which is what the robot's decoder takes, and sends the newest one whenever the link is free. One camera is shown at a time: when a second viewer turns it on, the first one's turns off.
 
+## When it stops sending pictures
+
+Powered from a port that cannot supply enough current, such as a Raspberry Pi 3's on a weak power supply (`vcgencmd get_throttled` shows under-voltage), the robot can get stuck sending the same flat dark frame, or drop off USB altogether. Restarting the chip does not help, because the camera keeps its power; cutting the USB power for a few seconds does. If the computer can switch its USB ports' power ([uhubctl](https://github.com/mvp/uhubctl)), let pocket-viewer do it from the page:
+
+```sh
+# Find the hub and port the robot is on.
+sudo uhubctl
+# Let this user power-cycle that port, and nothing else, without a password.
+echo "$USER ALL=(root) NOPASSWD: /usr/sbin/uhubctl -l 1-1 -p 2 -a cycle -d 5" | sudo tee /etc/sudoers.d/pocket-viewer-reconnect
+./pocket-viewer -d stackchan --host 0.0.0.0 --tls --reconnect "sudo -n /usr/sbin/uhubctl -l 1-1 -p 2 -a cycle -d 5"
+```
+
+The settings panel then has a *Reconnect camera* button, and one also appears over the video while it is not coming through. It runs the command, one at a time, and says how it went; pocket-viewer finds the robot again by itself once it is back. On a Raspberry Pi 3 the four USB ports switch together; the Ethernet port and Wi-Fi stay on. Like the rest of the page, anyone who can open it can press the button.
+
 ## How it works
 
 - **Video.** The GC0308 camera delivers RGB565 frames. One task on the robot encodes them to JPEG, and another sends the newest JPEG over USB, so a slow link drops frames rather than adding delay. pocket-viewer passes each JPEG on as it is: to the browser, to snapshots and recordings, and, decoded, to plugins. Frames are stamped on arrival, on the clock that audio uses too.
